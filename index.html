@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinTrack — Suivi financier</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a1917">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FinTrack">
+<link rel="apple-touch-icon" href="icon-192.svg">
+<script src="https://unpkg.com/@supabase/supabase-js@2" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface2: #f0efe9;
+  --border: rgba(0,0,0,0.08);
+  --border2: rgba(0,0,0,0.14);
+  --text: #1a1917;
+  --text2: #6b6860;
+  --text3: #a09e97;
+  --accent: #1a1917;
+  --green: #3B6D11; --green-bg: #EAF3DE; --green-t: #27500A;
+  --red: #A32D2D; --red-bg: #FCEBEB; --red-t: #791F1F;
+  --amber: #854F0B; --amber-bg: #FAEEDA; --amber-t: #633806;
+  --blue: #185FA5; --blue-bg: #E6F1FB; --blue-t: #0C447C;
+  --purple: #534AB7; --purple-bg: #EEEDFE; --purple-t: #3C3489;
+  --teal: #0F6E56; --teal-bg: #E1F5EE; --teal-t: #085041;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Sora', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141412; --surface: #1e1d1b; --surface2: #252421;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+    --text: #f0efe8; --text2: #9e9c94; --text3: #5e5c56;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ── LAYOUT ── */
+.app { display: flex; height: 100vh; overflow: hidden; }
+.sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
+
+/* ── SIDEBAR ── */
+.sidebar-header { padding: 20px 18px 14px; border-bottom: 1px solid var(--border); }
+.app-logo { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.app-logo span { color: var(--text3); font-weight: 400; }
+.acct-switcher { padding: 12px 10px; border-bottom: 1px solid var(--border); }
+.acct-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r-sm); cursor: pointer; transition: background .15s; }
+.acct-item:hover { background: var(--surface2); }
+.acct-item.active { background: var(--surface2); }
+.acct-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.acct-info { flex: 1; min-width: 0; }
+.acct-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-bal { font-size: 11px; color: var(--text2); font-family: var(--mono); }
+.acct-add { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r-sm); cursor: pointer; color: var(--text3); font-size: 12px; margin-top: 4px; }
+.acct-add:hover { background: var(--surface2); color: var(--text2); }
+.nav-menu { padding: 10px; flex: 1; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; font-size: 13px; color: var(--text2); transition: all .15s; margin-bottom: 2px; }
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: var(--text); color: var(--bg); }
+.nav-icon { font-size: 14px; width: 18px; text-align: center; }
+.sidebar-footer { padding: 14px; border-top: 1px solid var(--border); }
+.btn-add-tx { width: 100%; padding: 9px; background: var(--text); color: var(--bg); border: none; border-radius: var(--r-md); font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity .15s; }
+.btn-add-tx:hover { opacity: .85; }
+
+/* ── TOPBAR ── */
+.topbar { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface); position: sticky; top: 0; z-index: 10; }
+.topbar-title { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.topbar-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+.topbar-actions { display: flex; gap: 8px; }
+.btn-sm { padding: 6px 12px; border-radius: var(--r-sm); border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-family: var(--sans); font-size: 12px; cursor: pointer; transition: background .15s; }
+.btn-sm:hover { background: var(--border); }
+
+/* ── CONTENT ── */
+.content { padding: 20px 24px; flex: 1; }
+.pane { display: none; }
+.pane.active { display: block; }
+
+/* ── CARDS ── */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); margin-bottom: 12px; overflow: hidden; }
+.card-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.card-title { font-size: 13px; font-weight: 600; }
+.card-sub { font-size: 11px; color: var(--text2); margin-top: 1px; }
+
+/* ── STATS GRID ── */
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px 16px; }
+.stat-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.stat-val { font-size: 22px; font-weight: 500; font-family: var(--mono); letter-spacing: -.02em; }
+.stat-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+.stat-val.c-green { color: var(--green); }
+.stat-val.c-red { color: var(--red); }
+.stat-val.c-amber { color: var(--amber); }
+.stat-val.c-blue { color: var(--blue); }
+
+/* ── ROWS ── */
+.row-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background .1s; }
+.row-item:last-child { border-bottom: none; }
+.row-item:hover { background: var(--surface2); }
+.row-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.row-body { flex: 1; min-width: 0; }
+.row-label { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-meta { font-size: 11px; color: var(--text2); margin-top: 1px; }
+.row-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.row-amt { font-size: 13px; font-weight: 500; font-family: var(--mono); }
+.row-amt.neg { color: var(--red); }
+.row-amt.pos { color: var(--green); }
+.row-amt.muted { color: var(--text2); }
+
+/* ── BADGES ── */
+.badge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 20px; white-space: nowrap; letter-spacing: .03em; }
+.b-green { background: var(--green-bg); color: var(--green-t); }
+.b-red { background: var(--red-bg); color: var(--red-t); }
+.b-amber { background: var(--amber-bg); color: var(--amber-t); }
+.b-blue { background: var(--blue-bg); color: var(--blue-t); }
+.b-purple { background: var(--purple-bg); color: var(--purple-t); }
+.b-teal { background: var(--teal-bg); color: var(--teal-t); }
+.b-gray { background: var(--surface2); color: var(--text2); }
+
+/* ── PROGRESS ── */
+.prog-row { display: flex; align-items: center; gap: 10px; padding: 8px 16px; }
+.prog-label { font-size: 12px; width: 130px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prog-track { flex: 1; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+.prog-amt { font-size: 11px; font-family: var(--mono); color: var(--text2); min-width: 70px; text-align: right; }
+
+/* ── PROJECTS ── */
+.proj-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); margin-bottom: 12px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
+.proj-card:hover { border-color: var(--border2); }
+.proj-header { padding: 14px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.proj-bar-wrap { padding: 0 16px 14px; }
+.proj-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+.proj-fill { height: 100%; border-radius: 4px; transition: width .5s ease; }
+.proj-nums { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); font-family: var(--mono); }
+
+/* ── CATEGORY CHIPS ── */
+.cat-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; cursor: pointer; margin: 3px; transition: all .15s; }
+.cat-chip:hover { border-color: var(--border2); background: var(--surface2); }
+.cat-chip .chip-dot { width: 8px; height: 8px; border-radius: 50%; }
+.cat-chip .chip-del { font-size: 11px; color: var(--text3); margin-left: 2px; }
+.cat-chip .chip-del:hover { color: var(--red); }
+
+/* ── MODAL ── */
+.modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+.modal-backdrop.open { display: flex; }
+.modal { background: var(--surface); border-radius: var(--r-xl); width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; animation: slideUp .2s ease; }
+@keyframes slideUp { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-header { padding: 20px 20px 0; display: flex; align-items: center; justify-content: space-between; }
+.modal-title { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.modal-close { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border2); background: var(--surface2); cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; color: var(--text2); }
+.modal-close:hover { color: var(--text); background: var(--border); }
+.modal-body { padding: 16px 20px; }
+.modal-footer { padding: 0 20px 20px; display: flex; gap: 8px; }
+
+/* ── FORMS ── */
+.field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
+.field-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text2); margin-bottom: 6px; display: block; }
+.field input, .field select, .field textarea {
+  width: 100%; padding: 9px 12px;
+  border: 1px solid var(--border2);
+  border-radius: var(--r-sm);
+  background: var(--surface2);
+  color: var(--text); font-family: var(--sans); font-size: 13px;
+  transition: border-color .15s;
+  outline: none;
+}
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--text); }
+.field textarea { resize: vertical; min-height: 60px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.color-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cp-swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform .1s; }
+.cp-swatch:hover { transform: scale(1.15); }
+.cp-swatch.selected { border-color: var(--text); }
+
+/* ── BUTTONS ── */
+.btn { padding: 9px 16px; border-radius: var(--r-sm); border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; }
+.btn:hover { background: var(--bg); }
+.btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn-primary:hover { opacity: .85; }
+.btn-danger { background: var(--red-bg); color: var(--red-t); border-color: #F09595; }
+.btn-danger:hover { opacity: .85; }
+.btn-success { background: var(--green-bg); color: var(--green-t); border-color: #C0DD97; }
+.btn-success:hover { opacity: .85; }
+.btn-icon { width: 30px; height: 30px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface2); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px; color: var(--text2); flex-shrink: 0; transition: all .15s; }
+.btn-icon:hover { background: var(--bg); color: var(--text); border-color: var(--border2); }
+
+/* ── TOAST ── */
+.toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--r-md); font-size: 13px; opacity: 0; transform: translateY(8px); transition: all .25s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translateY(0); }
+
+/* ── SECTION TITLE ── */
+.section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); margin: 18px 0 8px; }
+.section-title:first-child { margin-top: 0; }
+
+/* ── FILTERS ── */
+.filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.filter-chip { padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); font-size: 12px; cursor: pointer; background: var(--surface); color: var(--text2); transition: all .15s; }
+.filter-chip:hover { border-color: var(--border2); color: var(--text); }
+.filter-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+/* ── REMB TAG ── */
+.remb-box { background: var(--green-bg); border-radius: var(--r-sm); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.remb-label { font-size: 12px; font-weight: 500; color: var(--green-t); }
+.remb-amt { font-size: 12px; font-family: var(--mono); color: var(--green); }
+
+/* ── TOGGLE ── */
+.toggle { position: relative; display: inline-block; width: 36px; height: 20px; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider { position: absolute; cursor: pointer; inset: 0; background: var(--surface2); border-radius: 20px; border: 1px solid var(--border2); transition: .2s; }
+.toggle-slider:before { content: ''; position: absolute; height: 14px; width: 14px; left: 2px; bottom: 2px; background: var(--text2); border-radius: 50%; transition: .2s; }
+.toggle input:checked + .toggle-slider { background: var(--green-bg); border-color: var(--green); }
+.toggle input:checked + .toggle-slider:before { transform: translateX(16px); background: var(--green); }
+
+/* ── MOBILE ── */
+@media (max-width: 700px) {
+  .sidebar { width: 0; overflow: hidden; position: fixed; z-index: 50; height: 100vh; transition: width .2s; }
+  .sidebar.open { width: 220px; box-shadow: 4px 0 20px rgba(0,0,0,.15); }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .content { padding: 14px; }
+  .mobile-topbar-menu { display: flex !important; }
+}
+.mobile-topbar-menu { display: none; }
+
+/* ── UTILS ── */
+.text-muted { color: var(--text2); }
+.text-mono { font-family: var(--mono); }
+.separator { height: 1px; background: var(--border); margin: 12px 0; }
+.empty-state { text-align: center; padding: 32px 16px; color: var(--text2); font-size: 13px; }
+.empty-state .empty-icon { font-size: 28px; margin-bottom: 8px; }
+.row-actions { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.row-item:hover .row-actions { opacity: 1; }
+
+/* ── LOGIN SCREEN ── */
+#login-screen {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 9999; padding: 20px;
+}
+.login-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-xl); padding: 32px 28px;
+  width: 100%; max-width: 340px; text-align: center;
+}
+.login-logo { font-size: 24px; font-weight: 600; letter-spacing: -.03em; margin-bottom: 4px; }
+.login-logo span { color: var(--text3); font-weight: 400; }
+.login-sub { font-size: 12px; color: var(--text2); margin-bottom: 28px; }
+.login-field { text-align: left; margin-bottom: 14px; }
+.login-field label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text2); margin-bottom: 6px; }
+.login-field input { width: 100%; padding: 10px 14px; border: 1px solid var(--border2); border-radius: var(--r-sm); background: var(--surface2); color: var(--text); font-family: var(--sans); font-size: 14px; outline: none; }
+.login-field input:focus { border-color: var(--text); }
+.login-btn { width: 100%; padding: 11px; background: var(--text); color: var(--bg); border: none; border-radius: var(--r-md); font-family: var(--sans); font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 8px; }
+.login-btn:hover { opacity: .85; }
+.login-error { font-size: 12px; color: var(--red); margin-top: 10px; min-height: 18px; }
+.login-hint { font-size: 11px; color: var(--text3); margin-top: 20px; line-height: 1.6; }
+.login-setup { display: none; }
+.change-pwd-link { font-size: 11px; color: var(--text3); text-decoration: underline; cursor: pointer; margin-top: 12px; display: block; }
+.change-pwd-link:hover { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">Fin<span>Track</span></div>
+    <div class="login-sub" id="login-sub-text">Suivi financier · Synchronisé sur tous vos appareils</div>
+
+    <!-- Config needed -->
+    <div id="login-config-form" style="display:none">
+      <div style="background:var(--amber-bg);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:16px;font-size:12px;color:var(--amber-t);line-height:1.7">
+        <strong>Configuration requise</strong><br>
+        Remplace les valeurs <code>VOTRE_URL</code> et <code>VOTRE_CLE</code> dans le fichier HTML par tes identifiants Supabase.<br>
+        Consulte le fichier <strong>README.txt</strong> pour les instructions.
+      </div>
+    </div>
+
+    <!-- Sign up -->
+    <div id="login-signup-form" style="display:none">
+      <div class="login-field">
+        <label>Email</label>
+        <input type="email" id="signup-email" placeholder="votre@email.com" autocomplete="email">
+      </div>
+      <div class="login-field">
+        <label>Mot de passe</label>
+        <input type="password" id="signup-pwd" placeholder="Minimum 6 caractères" autocomplete="new-password">
+      </div>
+      <button class="login-btn" onclick="signUp()">Créer mon compte</button>
+      <div class="login-error" id="signup-error"></div>
+      <div class="login-hint">Tes données seront chiffrées et synchronisées sur tous tes appareils via Supabase.</div>
+      <span class="change-pwd-link" onclick="showLoginTab()">Déjà un compte ? Se connecter</span>
+    </div>
+
+    <!-- Sign in -->
+    <div id="login-signin-form" style="display:none">
+      <div class="login-field">
+        <label>Email</label>
+        <input type="email" id="signin-email" placeholder="votre@email.com" autocomplete="email">
+      </div>
+      <div class="login-field">
+        <label>Mot de passe</label>
+        <input type="password" id="signin-pwd" placeholder="Mot de passe" autocomplete="current-password"
+          onkeydown="if(event.key==='Enter')signIn()">
+      </div>
+      <button class="login-btn" onclick="signIn()">Se connecter</button>
+      <div class="login-error" id="signin-error"></div>
+      <span class="change-pwd-link" onclick="forgotPassword()">Mot de passe oublié ?</span>
+      <span class="change-pwd-link" onclick="showSignupTab()">Pas encore de compte ? S'inscrire</span>
+    </div>
+
+    <!-- Loading -->
+    <div id="login-loading" style="text-align:center;padding:20px;color:var(--text2);font-size:13px">
+      Connexion en cours…
+    </div>
+  </div>
+</div>
+<div class="app" id="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header" style="cursor:pointer" onclick="nav(document.querySelector('[data-pane=dashboard]'))" title="Vue d'ensemble">
+      <div class="app-logo">Fin<span>Track</span></div>
+    </div>
+    <div class="acct-switcher" id="acct-switcher"></div>
+    <nav class="nav-menu">
+      <div class="nav-item active" data-pane="dashboard" onclick="nav(this)"><span class="nav-icon">◈</span> Vue d'ensemble</div>
+      <div class="nav-item" data-pane="transactions" onclick="nav(this)"><span class="nav-icon">⇄</span> Transactions</div>
+      <div class="nav-item" data-pane="fixedcosts" onclick="nav(this)"><span class="nav-icon">⊙</span> Frais fixes</div>
+      <div class="nav-item" data-pane="projects" onclick="nav(this)"><span class="nav-icon">◎</span> Projets</div>
+      <div class="nav-item" data-pane="categories" onclick="nav(this)"><span class="nav-icon">◫</span> Catégories</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div id="user-email" style="font-size:11px;color:var(--text3);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+      <button class="btn-add-tx" onclick="openModal('tx-new')">+ Nouvelle transaction</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <button class="btn-icon mobile-topbar-menu" onclick="document.getElementById('sidebar').classList.toggle('open')" style="margin-right:10px">☰</button>
+        <div class="topbar-title" id="topbar-title">Vue d'ensemble</div>
+        <div class="topbar-sub" id="topbar-sub"></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn-sm" onclick="openModal('tx-new')">+ Transaction</button>
+        <button class="btn-sm" onclick="openModal('acct-edit', null)">+ Compte</button>
+        <button class="btn-sm" onclick="openModal('backup')" title="Sauvegarder / Restaurer">💾</button>
+      </div>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importBackup(this)">
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="pane active" id="pane-dashboard">
+        <div class="stats-grid" id="dash-stats"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <div class="section-title">Dépenses par catégorie</div>
+            <div class="card" id="dash-cats"></div>
+          </div>
+          <div>
+            <div class="section-title">Alertes & rappels</div>
+            <div id="dash-alerts"></div>
+          </div>
+        </div>
+        <div class="section-title">Projets en cours</div>
+        <div id="dash-projects"></div>
+      </div>
+
+      <!-- TRANSACTIONS -->
+      <div class="pane" id="pane-transactions">
+        <div class="filter-bar" id="tx-filters"></div>
+        <div class="card" id="tx-list"></div>
+      </div>
+
+      <!-- FIXED COSTS -->
+      <div class="pane" id="pane-fixedcosts">
+        <div class="stats-grid" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="stat-card"><div class="stat-label">Total mensuel</div><div class="stat-val c-red" id="fc-total">0</div></div>
+          <div class="stat-card"><div class="stat-label">Postes actifs</div><div class="stat-val" id="fc-count">0</div></div>
+          <div class="stat-card"><div class="stat-label">Prochain prélèvement</div><div class="stat-val text-mono" id="fc-next" style="font-size:15px">—</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div class="section-title" style="margin:0">Frais fixes mensuels</div>
+          <button class="btn-sm" onclick="openModal('fc-edit', null)">+ Ajouter</button>
+        </div>
+        <div class="card" id="fc-list"></div>
+      </div>
+
+      <!-- PROJECTS -->
+      <div class="pane" id="pane-projects">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div class="section-title" style="margin:0">Projets & épargne</div>
+          <button class="btn-sm" onclick="openModal('proj-edit', null)">+ Nouveau projet</button>
+        </div>
+        <div id="proj-list"></div>
+      </div>
+
+      <!-- CATEGORIES -->
+      <div class="pane" id="pane-categories">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+          <button class="btn-sm" onclick="openModal('cat-edit', null)">+ Nouvelle catégorie</button>
+        </div>
+        <div class="section-title">Sorties</div>
+        <div id="cats-expense" style="margin-bottom:16px"></div>
+        <div class="section-title">Entrées</div>
+        <div id="cats-income" style="margin-bottom:16px"></div>
+        <div class="section-title">Transferts</div>
+        <div id="cats-transfer"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-backdrop" id="modal-backdrop" onclick="closeModal()">
+  <div class="modal" id="modal-box" onclick="event.stopPropagation()">
+    <div id="modal-inner"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+const COLORS = ['#185FA5','#3B6D11','#854F0B','#A32D2D','#534AB7','#0F6E56','#D85A30','#BA7517','#888780','#993556','#1D9E75','#7F77DD','#E24B4A','#1a1917'];
+
+const DB = {
+  _uid: 200,
+  uid() { return 'id' + (this._uid++); },
+
+  accounts: [
+    { id: 'a1', name: 'BE10 Belfius', balance: 204.21, color: '#185FA5' },
+    { id: 'a2', name: 'BE16 Épargne', balance: 4144.32, color: '#3B6D11' },
+    { id: 'a3', name: 'Crédit Ag. FR', balance: -11.02, color: '#854F0B' },
+  ],
+  activeAccount: 'a1',
+
+  categories: [
+    { id: 'c1', name: 'Alimentation', color: '#D85A30', type: 'expense' },
+    { id: 'c2', name: 'Animaux', color: '#BA7517', type: 'expense' },
+    { id: 'c3', name: 'Transport', color: '#888780', type: 'expense' },
+    { id: 'c4', name: 'Fixes', color: '#185FA5', type: 'expense' },
+    { id: 'c5', name: 'Sport & santé', color: '#0F6E56', type: 'expense' },
+    { id: 'c6', name: 'Restos', color: '#534AB7', type: 'expense' },
+    { id: 'c7', name: 'Voyage', color: '#993556', type: 'expense' },
+    { id: 'c8', name: 'Salaire', color: '#3B6D11', type: 'income' },
+    { id: 'c9', name: 'Remboursement', color: '#1D9E75', type: 'income' },
+    { id: 'c10', name: 'Épargne', color: '#7F77DD', type: 'transfer' },
+  ],
+
+  fixedCosts: [
+    { id: 'f1', name: 'Loyer / parents', amount: 350, day: 10, catId: 'c4', active: true },
+    { id: 'f2', name: 'Swapfiets', amount: 72.90, day: 5, catId: 'c3', active: true },
+    { id: 'f3', name: 'Claude.ai Pro', amount: 21.78, day: 13, catId: 'c4', active: true },
+    { id: 'f4', name: 'Adobe CC', amount: 19.66, day: 7, catId: 'c4', active: true },
+    { id: 'f5', name: 'ACV-CSC', amount: 22.52, day: 2, catId: 'c4', active: true },
+    { id: 'f6', name: 'Amazon Prime', amount: 2.99, day: 26, catId: 'c4', active: true },
+    { id: 'f7', name: 'Croquettes chats', amount: 41.95, day: 3, catId: 'c2', active: true },
+    { id: 'f8', name: 'Croquettes chien', amount: 60.85, day: 3, catId: 'c2', active: true },
+    { id: 'f9', name: 'Recharges citronnelle Tyson', amount: 36.25, day: 23, catId: 'c2', active: true },
+  ],
+
+  transactions: [
+    { id: 't1', date: '2026-05-04', label: 'Carrefour Schaer', amount: -14.14, catId: 'c1', accountId: 'a1', note: '', status: 'pending', remb: null },
+    { id: 't2', date: '2026-05-03', label: 'Sanef Autoroute x2', amount: -19.90, catId: 'c3', accountId: 'a1', note: 'Péages retour Bordeaux', status: 'pending', remb: null },
+    { id: 't3', date: '2026-05-03', label: 'Starbucks Bordeaux', amount: -7.30, catId: 'c6', accountId: 'a1', note: '', status: 'pending', remb: null },
+    { id: 't4', date: '2026-04-30', label: 'Moxy Bordeaux — hôtel', amount: -120.00, catId: 'c7', accountId: 'a1', note: 'Hôtel non prévu', status: 'pending', remb: null },
+    { id: 't5', date: '2026-04-29', label: 'Ouigo Bordeaux→Paris', amount: -18.00, catId: 'c7', accountId: 'a1', note: '', status: 'cleared', remb: { label: 'Remb. SNCF Ouigo', amount: 18, received: false } },
+    { id: 't6', date: '2026-04-13', label: 'Voglet Nathalie (psy)', amount: -70.00, catId: 'c5', accountId: 'a1', note: 'Consultation', status: 'cleared', remb: { label: 'Mutuelle ~80€', amount: 80, received: false } },
+    { id: 't7', date: '2026-04-08', label: 'Salaire mars 2026', amount: 2187.00, catId: 'c8', accountId: 'a1', note: 'Les Nocturnales ASBL', status: 'cleared', remb: null },
+    { id: 't8', date: '2026-04-01', label: 'Remb. Yentl ASBL', amount: 250.00, catId: 'c9', accountId: 'a2', note: '', status: 'cleared', remb: null },
+    { id: 't9', date: '2026-04-04', label: 'Colruyt Jette', amount: -142.89, catId: 'c1', accountId: 'a1', note: 'Courses hebdo', status: 'cleared', remb: null },
+    { id: 't10', date: '2026-04-04', label: 'Shell — carburant', amount: -80.14, catId: 'c3', accountId: 'a1', note: '', status: 'cleared', remb: null },
+  ],
+
+  projects: [
+    { id: 'p1', name: 'Coussin chômage', target: 5000, current: 4144.32, color: '#3B6D11', accountId: 'a2', note: 'Objectif avant juillet 2026' },
+    { id: 'p2', name: 'Prochain voyage', target: 400, current: 0, color: '#534AB7', accountId: 'a1', note: '' },
+  ],
+
+  get activeAcc() { return this.accounts.find(a => a.id === this.activeAccount); },
+  cat(id) { return this.categories.find(c => c.id === id) || { name: '?', color: '#888', type: 'expense' }; },
+  acc(id) { return this.accounts.find(a => a.id === id) || this.accounts[0]; },
+  totalFixed() { return this.fixedCosts.filter(f => f.active).reduce((s, f) => s + f.amount, 0); },
+};
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+function fmt(n, showSign = false) {
+  const v = Math.abs(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (showSign) return (n >= 0 ? '+' : '-') + v + ' €';
+  return v + ' €';
+}
+function fmtDate(d) {
+  const dt = new Date(d);
+  return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+}
+function colorSwatches(selectedColor, inputId) {
+  return `<div class="color-picker">${COLORS.map(c =>
+    `<div class="cp-swatch ${c === selectedColor ? 'selected' : ''}" style="background:${c}" onclick="selectColor(this,'${c}','${inputId}')"></div>`
+  ).join('')}</div>`;
+}
+function selectColor(el, color, inputId) {
+  el.closest('.color-picker').querySelectorAll('.cp-swatch').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById(inputId).value = color;
+}
+function catOptions(selectedId) {
+  return DB.categories.map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${c.name}</option>`).join('');
+}
+
+function catCombo(inputId, selectedId, type = 'expense') {
+  const sel = DB.categories.find(c => c.id === selectedId);
+  const listId = inputId + '-list';
+  return `
+    <div style="position:relative">
+      <input id="${inputId}" list="${listId}"
+        value="${sel ? sel.name : ''}"
+        placeholder="Choisir ou créer une catégorie…"
+        autocomplete="off"
+        style="width:100%;padding:9px 12px;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:13px;outline:none"
+        oninput="updateCatPreview('${inputId}','${type}')"
+        onfocus="this.select()">
+      <datalist id="${listId}">
+        ${DB.categories.filter(c => c.type === type || true).map(c => `<option value="${c.name}" data-id="${c.id}">`).join('')}
+      </datalist>
+      <div id="${inputId}-preview" style="margin-top:5px;min-height:18px"></div>
+    </div>`;
+}
+
+function updateCatPreview(inputId, defaultType) {
+  const val = document.getElementById(inputId).value.trim();
+  const preview = document.getElementById(inputId + '-preview');
+  if (!val) { preview.innerHTML = ''; return; }
+  const existing = DB.categories.find(c => c.name.toLowerCase() === val.toLowerCase());
+  if (existing) {
+    preview.innerHTML = `<span style="font-size:11px;color:var(--green-t);background:var(--green-bg);padding:2px 8px;border-radius:20px;display:inline-flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:50%;background:${existing.color};display:inline-block"></span>Catégorie existante : ${existing.name}</span>`;
+  } else {
+    preview.innerHTML = `<span style="font-size:11px;color:var(--blue-t);background:var(--blue-bg);padding:2px 8px;border-radius:20px">+ Créer "${val}" (${defaultType === 'expense' ? 'sortie' : defaultType === 'income' ? 'entrée' : 'transfert'})</span>`;
+  }
+}
+
+function resolveCatFromCombo(inputId, defaultType) {
+  const val = document.getElementById(inputId).value.trim();
+  if (!val) return null;
+  const existing = DB.categories.find(c => c.name.toLowerCase() === val.toLowerCase());
+  if (existing) return existing.id;
+  const newCat = { id: DB.uid(), name: val, type: defaultType, color: COLORS[DB.categories.length % COLORS.length] };
+  DB.categories.push(newCat);
+  toast(`Catégorie "${val}" créée`);
+  return newCat.id;
+}
+function acctOptions(selectedId) {
+  return DB.accounts.map(a => `<option value="${a.id}" ${a.id === selectedId ? 'selected' : ''}>${a.name}</option>`).join('');
+}
+function toast(msg, type = '') {
+  const c = document.getElementById('toasts');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2800);
+}
+
+// ═══════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════
+const PANE_TITLES = {
+  dashboard: { title: 'Vue d\'ensemble', sub: () => DB.activeAcc.name + ' — ' + fmt(Math.abs(DB.activeAcc.balance) ) + (DB.activeAcc.balance >= 0 ? '' : ' (négatif)') },
+  transactions: { title: 'Transactions', sub: () => DB.transactions.filter(t => t.accountId === DB.activeAccount).length + ' transactions' },
+  fixedcosts: { title: 'Frais fixes', sub: () => fmt(DB.totalFixed()) + '/mois' },
+  projects: { title: 'Projets & épargne', sub: () => DB.projects.length + ' projet(s) actif(s)' },
+  categories: { title: 'Catégories', sub: () => DB.categories.length + ' catégories' },
+};
+let currentPane = 'dashboard';
+
+function nav(el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  const pane = el.dataset.pane;
+  document.getElementById('pane-' + pane).classList.add('active');
+  currentPane = pane;
+  updateTopbar();
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function updateTopbar() {
+  const p = PANE_TITLES[currentPane];
+  document.getElementById('topbar-title').textContent = p.title;
+  document.getElementById('topbar-sub').textContent = p.sub();
+}
+
+// ═══════════════════════════════════════════
+//  ACCOUNT SWITCHER
+// ═══════════════════════════════════════════
+function renderAcctSwitcher() {
+  document.getElementById('acct-switcher').innerHTML =
+    DB.accounts.map(a => `
+      <div class="acct-item ${a.id === DB.activeAccount ? 'active' : ''}" onclick="switchAcct('${a.id}')">
+        <div class="acct-dot" style="background:${a.color}"></div>
+        <div class="acct-info">
+          <div class="acct-name">${a.name}</div>
+          <div class="acct-bal ${a.balance >= 0 ? '' : 'c-red'}">${a.balance >= 0 ? '' : '-'}${fmt(Math.abs(a.balance))}</div>
+        </div>
+        <div class="btn-icon" onclick="event.stopPropagation();openModal('acct-edit','${a.id}')" title="Modifier">✎</div>
+      </div>`).join('') +
+    `<div class="acct-add" onclick="openModal('acct-edit', null)">+ Ajouter un compte</div>`;
+}
+
+function switchAcct(id) {
+  DB.activeAccount = id;
+  renderAll();
+  updateTopbar();
+}
+
+// ═══════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════
+function renderDashboard() {
+  const txs = DB.transactions.filter(t => t.accountId === DB.activeAccount);
+  const income = txs.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const expense = txs.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+  const pending = txs.filter(t => t.status === 'pending');
+  const rembPending = txs.filter(t => t.remb && !t.remb.received);
+
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Solde</div><div class="stat-val ${DB.activeAcc.balance >= 0 ? 'c-green' : 'c-red'}">${DB.activeAcc.balance >= 0 ? '' : '-'}${fmt(Math.abs(DB.activeAcc.balance))}</div><div class="stat-sub">${DB.activeAcc.name}</div></div>
+    <div class="stat-card"><div class="stat-label">Sorties</div><div class="stat-val c-red">-${fmt(expense)}</div><div class="stat-sub">${txs.filter(t => t.amount < 0).length} transactions</div></div>
+    <div class="stat-card"><div class="stat-label">Entrées</div><div class="stat-val c-green">+${fmt(income)}</div><div class="stat-sub">${txs.filter(t => t.amount > 0).length} transactions</div></div>
+    <div class="stat-card"><div class="stat-label">Frais fixes/mois</div><div class="stat-val c-amber">-${fmt(DB.totalFixed())}</div><div class="stat-sub">${DB.fixedCosts.filter(f => f.active).length} postes actifs</div></div>
+  `;
+
+  const byCat = {};
+  txs.filter(t => t.amount < 0).forEach(t => { byCat[t.catId] = (byCat[t.catId] || 0) + Math.abs(t.amount); });
+  const catRows = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxAmt = catRows[0] ? catRows[0][1] : 1;
+
+  document.getElementById('dash-cats').innerHTML = catRows.length
+    ? catRows.map(([cid, amt]) => {
+        const c = DB.cat(cid);
+        const pct = Math.round(amt / maxAmt * 100);
+        return `<div class="prog-row">
+          <div class="prog-label">${c.name}</div>
+          <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${c.color}"></div></div>
+          <div class="prog-amt">-${fmt(amt)}</div>
+        </div>`;
+      }).join('')
+    : '<div class="empty-state">Aucune dépense</div>';
+
+  const alerts = [];
+  if (pending.length) alerts.push(`<div class="card" style="border-color:var(--blue-bg)"><div class="row-item" onclick="nav(document.querySelector('[data-pane=transactions]'))"><div class="row-body"><div class="row-label" style="color:var(--blue)">${pending.length} transaction(s) en attente</div><div class="row-meta">Cliquer pour voir</div></div><span class="badge b-blue">${pending.length}</span></div></div>`);
+  if (rembPending.length) {
+    const tot = rembPending.reduce((s, t) => s + t.remb.amount, 0);
+    alerts.push(`<div class="card" style="border-color:var(--green-bg)"><div class="row-item"><div class="row-body"><div class="row-label" style="color:var(--green)">Remboursements attendus</div><div class="row-meta">${rembPending.map(t => t.remb.label).join(', ')}</div></div><span class="row-amt pos">+${fmt(tot)}</span></div></div>`);
+  }
+  document.getElementById('dash-alerts').innerHTML = alerts.join('') || '<div class="card"><div class="empty-state">Aucune alerte</div></div>';
+
+  document.getElementById('dash-projects').innerHTML = DB.projects.map(p => {
+    const pct = Math.min(100, Math.round(p.current / p.target * 100));
+    return `<div class="proj-card" onclick="nav(document.querySelector('[data-pane=projects]'))">
+      <div class="proj-header">
+        <div><div style="font-weight:500">${p.name}</div><div style="font-size:11px;color:var(--text2);margin-top:2px">${p.note || DB.acc(p.accountId).name}</div></div>
+        <div style="text-align:right"><div style="font-size:13px;font-weight:500;font-family:var(--mono);color:${pct >= 100 ? 'var(--green)' : 'var(--text2)'}">${pct}%</div><div style="font-size:11px;color:var(--text2)">${fmt(p.current)} / ${fmt(p.target)}</div></div>
+      </div>
+      <div class="proj-bar-wrap"><div class="proj-bar"><div class="proj-fill" style="width:${pct}%;background:${p.color}"></div></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  TRANSACTIONS
+// ═══════════════════════════════════════════
+let txFilter = 'all';
+
+function renderTransactions() {
+  const cats = [{ id: 'all', name: 'Tout' }, { id: 'pending', name: 'En attente' }, { id: 'remb', name: 'Remb. attendus' }, ...DB.categories];
+  document.getElementById('tx-filters').innerHTML = cats.slice(0, 8).map(c =>
+    `<div class="filter-chip ${c.id === txFilter ? 'active' : ''}" onclick="setTxFilter('${c.id}',this)">${c.name}</div>`
+  ).join('');
+
+  let txs = DB.transactions.filter(t => t.accountId === DB.activeAccount);
+  if (txFilter === 'pending') txs = txs.filter(t => t.status === 'pending');
+  else if (txFilter === 'remb') txs = txs.filter(t => t.remb && !t.remb.received);
+  else if (txFilter !== 'all') txs = txs.filter(t => t.catId === txFilter);
+  txs.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  document.getElementById('tx-list').innerHTML = txs.length
+    ? txs.map(t => {
+        const c = DB.cat(t.catId);
+        return `<div class="row-item" onclick="openModal('tx-edit','${t.id}')">
+          <div class="row-dot" style="background:${c.color}"></div>
+          <div class="row-body">
+            <div class="row-label">${t.label}</div>
+            <div class="row-meta">${fmtDate(t.date)} · ${c.name}${t.note ? ' · ' + t.note : ''}${t.remb && !t.remb.received ? ' <span class="badge b-green" style="font-size:9px">Remb. att.</span>' : ''}</div>
+          </div>
+          <div class="row-right">
+            <span class="badge ${t.status === 'pending' ? 'b-blue' : 'b-green'}">${t.status === 'pending' ? 'En att.' : '✓'}</span>
+            <span class="row-amt ${t.amount >= 0 ? 'pos' : 'neg'}">${t.amount >= 0 ? '+' : '-'}${fmt(Math.abs(t.amount))}</span>
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="empty-state"><div class="empty-icon">○</div>Aucune transaction</div>';
+}
+
+function setTxFilter(f, el) {
+  txFilter = f;
+  document.querySelectorAll('#tx-filters .filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderTransactions();
+}
+
+// ═══════════════════════════════════════════
+//  FIXED COSTS
+// ═══════════════════════════════════════════
+function renderFixedCosts() {
+  const active = DB.fixedCosts.filter(f => f.active);
+  const total = active.reduce((s, f) => s + f.amount, 0);
+  document.getElementById('fc-total').textContent = '-' + fmt(total);
+  document.getElementById('fc-count').textContent = active.length;
+  const today = new Date().getDate();
+  const next = DB.fixedCosts.filter(f => f.active).sort((a, b) => {
+    const da = a.day >= today ? a.day : a.day + 31;
+    const db2 = b.day >= today ? b.day : b.day + 31;
+    return da - db2;
+  })[0];
+  document.getElementById('fc-next').textContent = next ? next.name + ' (j.' + next.day + ')' : '—';
+
+  document.getElementById('fc-list').innerHTML = DB.fixedCosts.map(f => {
+    const c = DB.cat(f.catId);
+    return `<div class="row-item" onclick="openModal('fc-edit','${f.id}')">
+      <div class="row-dot" style="background:${c.color}"></div>
+      <div class="row-body">
+        <div class="row-label ${f.active ? '' : 'text-muted'}">${f.name}</div>
+        <div class="row-meta">Le ${f.day} du mois · ${c.name}</div>
+      </div>
+      <div class="row-right">
+        <span class="badge ${f.active ? 'b-green' : 'b-gray'}">${f.active ? 'Actif' : 'Pausé'}</span>
+        <span class="row-amt neg">-${fmt(f.amount)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  PROJECTS
+// ═══════════════════════════════════════════
+function renderProjects() {
+  document.getElementById('proj-list').innerHTML = DB.projects.map(p => {
+    const pct = Math.min(100, Math.round(p.current / p.target * 100));
+    const rem = Math.max(0, p.target - p.current);
+    return `<div class="proj-card" onclick="openModal('proj-edit','${p.id}')">
+      <div class="proj-header">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:12px;height:12px;border-radius:50%;background:${p.color}"></div>
+          <div>
+            <div style="font-weight:500;font-size:14px">${p.name}</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:1px">${p.note || DB.acc(p.accountId).name}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="btn btn-success" style="font-size:12px;padding:5px 12px" onclick="event.stopPropagation();openModal('proj-add','${p.id}')">+ Verser</button>
+          <div style="text-align:right">
+            <div style="font-size:14px;font-weight:500;font-family:var(--mono);color:${pct >= 100 ? 'var(--green)' : 'var(--text)'}">${pct}%</div>
+          </div>
+        </div>
+      </div>
+      <div class="proj-bar-wrap">
+        <div class="proj-bar"><div class="proj-fill" style="width:${pct}%;background:${p.color}"></div></div>
+        <div class="proj-nums">
+          <span>${fmt(p.current)} épargnés</span>
+          <span>${pct >= 100 ? 'Objectif atteint !' : fmt(rem) + ' restants sur ' + fmt(p.target)}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  CATEGORIES
+// ═══════════════════════════════════════════
+function renderCategories() {
+  ['expense', 'income', 'transfer'].forEach(type => {
+    const id = type === 'expense' ? 'cats-expense' : type === 'income' ? 'cats-income' : 'cats-transfer';
+    document.getElementById(id).innerHTML = DB.categories.filter(c => c.type === type).map(c =>
+      `<span class="cat-chip" onclick="openModal('cat-edit','${c.id}')">
+        <span class="chip-dot" style="background:${c.color}"></span>
+        ${c.name}
+        <span class="chip-del" onclick="event.stopPropagation();deleteCategory('${c.id}')">✕</span>
+      </span>`
+    ).join('') || '<span style="font-size:12px;color:var(--text3)">Aucune catégorie</span>';
+  });
+}
+
+function deleteCategory(id) {
+  const used = DB.transactions.some(t => t.catId === id) || DB.fixedCosts.some(f => f.catId === id);
+  if (used) { toast('Catégorie utilisée — impossible de supprimer'); return; }
+  DB.categories = DB.categories.filter(c => c.id !== id);
+  renderAll(); toast('Catégorie supprimée');
+}
+
+// ═══════════════════════════════════════════
+//  MODALS
+// ═══════════════════════════════════════════
+function openModal(type, id) {
+  let html = '';
+
+  if (type === 'tx-new' || type === 'tx-edit') {
+    const t = id ? DB.transactions.find(x => x.id === id) : null;
+    const isNew = !t;
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">${isNew ? 'Nouvelle transaction' : t.label}</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        ${!isNew && t.remb ? `
+          <div class="remb-box" style="margin-bottom:14px">
+            <div><div class="remb-label">${t.remb.label}</div><div style="font-size:11px;color:var(--green-t)">${t.remb.received ? '✓ Reçu' : 'En attente de réception'}</div></div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="remb-amt">+${fmt(t.remb.amount)}</div>
+              <button class="btn ${t.remb.received ? '' : 'btn-success'}" style="font-size:11px;padding:4px 10px" onclick="toggleRemb('${id}')">${t.remb.received ? 'Annuler' : 'Marquer reçu'}</button>
+            </div>
+          </div>` : ''}
+        <div class="field-row">
+          <div class="field"><label class="field-label">Libellé</label><input id="f-label" value="${t ? t.label : ''}" placeholder="Description"></div>
+          <div class="field"><label class="field-label">Montant (€)</label><input id="f-amount" type="number" step="0.01" value="${t ? t.amount : ''}" placeholder="-42.00"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label class="field-label">Date</label><input id="f-date" type="date" value="${t ? t.date : new Date().toISOString().slice(0,10)}"></div>
+          <div class="field"><label class="field-label">Statut</label><select id="f-status"><option value="pending" ${!t || t.status === 'pending' ? 'selected' : ''}>En attente</option><option value="cleared" ${t && t.status === 'cleared' ? 'selected' : ''}>Réconcilié</option></select></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label class="field-label">Catégorie</label>${catCombo('f-cat', t ? t.catId : 'c1', 'expense')}</div>
+          <div class="field"><label class="field-label">Compte</label><select id="f-acct">${acctOptions(t ? t.accountId : DB.activeAccount)}</select></div>
+        </div>
+        <div class="field"><label class="field-label">Note</label><textarea id="f-note">${t ? t.note : ''}</textarea></div>
+        ${!t || !t.remb ? `
+          <div class="separator"></div>
+          <div style="font-size:12px;font-weight:500;margin-bottom:8px;color:var(--text2)">Remboursement lié (optionnel)</div>
+          <div class="field-row">
+            <div class="field"><label class="field-label">Label</label><input id="f-remb-label" value="${t && t.remb ? t.remb.label : ''}" placeholder="Ex: Remb. mutuelle"></div>
+            <div class="field"><label class="field-label">Montant attendu</label><input id="f-remb-amt" type="number" step="0.01" value="${t && t.remb ? t.remb.amount : ''}" placeholder="0.00"></div>
+          </div>` : ''}
+      </div>
+      <div class="modal-footer">
+        ${t ? `<button class="btn btn-danger" onclick="deleteTx('${id}')">Supprimer</button>` : ''}
+        <button class="btn" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveTx('${id || ''}')">Enregistrer</button>
+      </div>`;
+  }
+
+  else if (type === 'acct-edit') {
+    const a = id ? DB.accounts.find(x => x.id === id) : null;
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">${a ? 'Modifier le compte' : 'Nouveau compte'}</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label class="field-label">Nom</label><input id="f-aname" value="${a ? a.name : ''}" placeholder="Ex: Compte courant"></div>
+        <div class="field"><label class="field-label">Solde actuel (€)</label><input id="f-abal" type="number" step="0.01" value="${a ? a.balance : 0}"></div>
+        <div class="field"><label class="field-label">Couleur</label>${colorSwatches(a ? a.color : COLORS[0], 'f-acolor')}<input type="hidden" id="f-acolor" value="${a ? a.color : COLORS[0]}"></div>
+      </div>
+      <div class="modal-footer">
+        ${a && DB.accounts.length > 1 ? `<button class="btn btn-danger" onclick="deleteAccount('${id}')">Supprimer</button>` : ''}
+        <button class="btn" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveAccount('${id || ''}')">Enregistrer</button>
+      </div>`;
+  }
+
+  else if (type === 'fc-edit') {
+    const f = id ? DB.fixedCosts.find(x => x.id === id) : null;
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">${f ? 'Modifier le frais fixe' : 'Nouveau frais fixe'}</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <div class="field"><label class="field-label">Nom</label><input id="f-fname" value="${f ? f.name : ''}" placeholder="Ex: Netflix"></div>
+          <div class="field"><label class="field-label">Montant (€)</label><input id="f-famt" type="number" step="0.01" value="${f ? f.amount : ''}"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label class="field-label">Jour du mois</label><input id="f-fday" type="number" min="1" max="31" value="${f ? f.day : 1}"></div>
+          <div class="field"><label class="field-label">Catégorie</label>${catCombo('f-fcat', f ? f.catId : 'c4', 'expense')}</div>
+        </div>
+        <div class="field"><label class="field-label">Statut</label>
+          <label class="toggle" style="margin-top:4px"><input type="checkbox" id="f-factive" ${!f || f.active ? 'checked' : ''}><span class="toggle-slider"></span></label>
+          <span style="margin-left:10px;font-size:12px;color:var(--text2)">Actif</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        ${f ? `<button class="btn btn-danger" onclick="deleteFixed('${id}')">Supprimer</button>` : ''}
+        <button class="btn" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveFixed('${id || ''}')">Enregistrer</button>
+      </div>`;
+  }
+
+  else if (type === 'proj-edit') {
+    const p = id ? DB.projects.find(x => x.id === id) : null;
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">${p ? 'Modifier le projet' : 'Nouveau projet'}</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label class="field-label">Nom</label><input id="f-pname" value="${p ? p.name : ''}" placeholder="Ex: Vacances été"></div>
+        <div class="field-row">
+          <div class="field"><label class="field-label">Objectif (€)</label><input id="f-ptarget" type="number" step="0.01" value="${p ? p.target : ''}"></div>
+          <div class="field"><label class="field-label">Épargne actuelle (€)</label><input id="f-pcurrent" type="number" step="0.01" value="${p ? p.current : 0}"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label class="field-label">Compte lié</label><select id="f-pacct">${acctOptions(p ? p.accountId : DB.activeAccount)}</select></div>
+          <div class="field"><label class="field-label">Note</label><input id="f-pnote" value="${p ? p.note : ''}" placeholder="Facultatif"></div>
+        </div>
+        <div class="field"><label class="field-label">Couleur</label>${colorSwatches(p ? p.color : COLORS[0], 'f-pcolor')}<input type="hidden" id="f-pcolor" value="${p ? p.color : COLORS[0]}"></div>
+      </div>
+      <div class="modal-footer">
+        ${p ? `<button class="btn btn-danger" onclick="deleteProject('${id}')">Supprimer</button>` : ''}
+        <button class="btn" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveProject('${id || ''}')">Enregistrer</button>
+      </div>`;
+  }
+
+  else if (type === 'proj-add') {
+    const p = DB.projects.find(x => x.id === id);
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">Verser dans "${p.name}"</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label class="field-label">Montant à verser (€)</label><input id="f-vamt" type="number" step="0.01" placeholder="0.00" autofocus></div>
+        <div style="font-size:12px;color:var(--text2);margin-top:4px">Actuel : ${fmt(p.current)} / ${fmt(p.target)}</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="addToProject('${id}')">Verser</button>
+      </div>`;
+  }
+
+  else if (type === 'cat-edit') {
+    const c = id ? DB.categories.find(x => x.id === id) : null;
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">${c ? 'Modifier la catégorie' : 'Nouvelle catégorie'}</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <div class="field"><label class="field-label">Nom</label><input id="f-cname" value="${c ? c.name : ''}" placeholder="Ex: Loisirs"></div>
+          <div class="field"><label class="field-label">Type</label>
+            <select id="f-ctype">
+              <option value="expense" ${!c || c.type === 'expense' ? 'selected' : ''}>Sortie</option>
+              <option value="income" ${c && c.type === 'income' ? 'selected' : ''}>Entrée</option>
+              <option value="transfer" ${c && c.type === 'transfer' ? 'selected' : ''}>Transfert</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label class="field-label">Couleur</label>${colorSwatches(c ? c.color : COLORS[0], 'f-ccolor')}<input type="hidden" id="f-ccolor" value="${c ? c.color : COLORS[0]}"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveCategory('${id || ''}')">Enregistrer</button>
+      </div>`;
+  }
+
+  else if (type === 'backup') {
+    const txCount = DB.transactions.length;
+    const acctCount = DB.accounts.length;
+    const projCount = DB.projects.length;
+    const lastSave = localStorage.getItem('ft_last_save') || 'jamais';
+    html = `
+      <div class="modal-header">
+        <div class="modal-title">💾 Sauvegarde & Restauration</div>
+        <div class="modal-close" onclick="closeModal()">✕</div>
+      </div>
+      <div class="modal-body">
+        <div style="background:var(--surface2);border-radius:var(--r-md);padding:12px 14px;margin-bottom:16px;font-size:12px;line-height:1.8;color:var(--text2)">
+          <div><strong style="color:var(--text)">${acctCount} compte(s)</strong> · ${txCount} transactions · ${projCount} projet(s)</div>
+          <div>Dernière sauvegarde auto : ${lastSave}</div>
+        </div>
+
+        <div style="margin-bottom:14px">
+          <div style="font-size:13px;font-weight:500;margin-bottom:6px">Exporter une sauvegarde</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Télécharge toutes tes données en fichier JSON. Garde-le précieusement — il te permettra de tout restaurer.</div>
+          <button class="btn btn-primary" style="width:100%" onclick="exportBackup()">⬇ Télécharger la sauvegarde (.json)</button>
+        </div>
+
+        <div style="height:1px;background:var(--border);margin:16px 0"></div>
+
+        <div>
+          <div style="font-size:13px;font-weight:500;margin-bottom:6px">Restaurer une sauvegarde</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Importe un fichier JSON exporté depuis FinTrack. <strong style="color:var(--amber)">Attention : cela remplace toutes les données actuelles.</strong></div>
+          <button class="btn" style="width:100%" onclick="document.getElementById('import-file').click()">⬆ Importer un fichier (.json)</button>
+        </div>
+
+        <div style="height:1px;background:var(--border);margin:16px 0"></div>
+
+        <div>
+          <div style="font-size:13px;font-weight:500;margin-bottom:6px">Changer de mot de passe</div>
+          <div class="field" style="margin-bottom:8px">
+            <label class="field-label">Nouveau mot de passe</label>
+            <input type="password" id="cp-new" placeholder="Nouveau mot de passe (6 min)">
+          </div>
+          <button class="btn" style="width:100%" onclick="changePassword()">Changer le mot de passe</button>
+          <div class="login-error" id="cp-error" style="margin-top:6px"></div>
+          <div style="height:1px;background:var(--border);margin:16px 0"></div>
+          <button class="btn btn-danger" style="width:100%" onclick="signOut()">Se déconnecter</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" onclick="confirmReset()">🗑 Effacer toutes les données</button>
+        <button class="btn" onclick="closeModal()">Fermer</button>
+      </div>`;
+  }
+
+  document.getElementById('modal-inner').innerHTML = html;
+  document.getElementById('modal-backdrop').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal-backdrop').classList.remove('open'); }
+
+// ═══════════════════════════════════════════
+//  SAVE / DELETE HANDLERS
+// ═══════════════════════════════════════════
+function saveTx(id) {
+  const label = document.getElementById('f-label').value.trim();
+  const amount = parseFloat(document.getElementById('f-amount').value) || 0;
+  const date = document.getElementById('f-date').value;
+  const catId = resolveCatFromCombo('f-cat', 'expense');
+  const accountId = document.getElementById('f-acct').value;
+  const note = document.getElementById('f-note').value;
+  const status = document.getElementById('f-status').value;
+  if (!label) { toast('Libellé requis'); return; }
+  if (!catId) { toast('Catégorie requise'); return; }
+
+  const rembLabelEl = document.getElementById('f-remb-label');
+  const rembAmtEl = document.getElementById('f-remb-amt');
+  let remb = null;
+  if (rembLabelEl && rembAmtEl && rembLabelEl.value.trim()) {
+    remb = { label: rembLabelEl.value.trim(), amount: parseFloat(rembAmtEl.value) || 0, received: false };
+  }
+
+  if (id) {
+    const t = DB.transactions.find(x => x.id === id);
+    const diff = amount - t.amount;
+    const oldAcc = DB.acc(t.accountId);
+    const newAcc = DB.acc(accountId);
+    oldAcc.balance = parseFloat((oldAcc.balance - t.amount).toFixed(2));
+    newAcc.balance = parseFloat((newAcc.balance + amount).toFixed(2));
+    Object.assign(t, { label, amount, date, catId, accountId, note, status });
+    if (remb) t.remb = remb;
+    toast('Transaction mise à jour');
+  } else {
+    const acc = DB.acc(accountId);
+    acc.balance = parseFloat((acc.balance + amount).toFixed(2));
+    DB.transactions.unshift({ id: DB.uid(), date, label, amount, catId, accountId, note, status, remb });
+    toast('Transaction ajoutée');
+  }
+  closeModal(); renderAll();
+}
+
+function deleteTx(id) {
+  const t = DB.transactions.find(x => x.id === id);
+  const acc = DB.acc(t.accountId);
+  acc.balance = parseFloat((acc.balance - t.amount).toFixed(2));
+  DB.transactions = DB.transactions.filter(x => x.id !== id);
+  closeModal(); renderAll(); toast('Transaction supprimée');
+}
+
+function toggleRemb(id) {
+  const t = DB.transactions.find(x => x.id === id);
+  if (!t || !t.remb) return;
+  t.remb.received = !t.remb.received;
+  if (t.remb.received) {
+    const acc = DB.acc(t.accountId);
+    acc.balance = parseFloat((acc.balance + t.remb.amount).toFixed(2));
+    toast('+' + fmt(t.remb.amount) + ' reçu — solde mis à jour');
+  } else {
+    const acc = DB.acc(t.accountId);
+    acc.balance = parseFloat((acc.balance - t.remb.amount).toFixed(2));
+    toast('Remboursement annulé');
+  }
+  closeModal(); renderAll();
+  openModal('tx-edit', id);
+}
+
+function saveAccount(id) {
+  const name = document.getElementById('f-aname').value.trim();
+  const balance = parseFloat(document.getElementById('f-abal').value) || 0;
+  const color = document.getElementById('f-acolor').value;
+  if (!name) { toast('Nom requis'); return; }
+  if (id) {
+    const a = DB.accounts.find(x => x.id === id);
+    Object.assign(a, { name, balance, color });
+  } else {
+    const newId = DB.uid();
+    DB.accounts.push({ id: newId, name, balance, color });
+    DB.activeAccount = newId;
+  }
+  closeModal(); renderAll(); toast('Compte enregistré');
+}
+
+function deleteAccount(id) {
+  if (DB.accounts.length <= 1) { toast('Impossible — 1 compte minimum'); return; }
+  DB.accounts = DB.accounts.filter(a => a.id !== id);
+  if (DB.activeAccount === id) DB.activeAccount = DB.accounts[0].id;
+  closeModal(); renderAll(); toast('Compte supprimé');
+}
+
+function saveFixed(id) {
+  const name = document.getElementById('f-fname').value.trim();
+  const amount = parseFloat(document.getElementById('f-famt').value) || 0;
+  const day = parseInt(document.getElementById('f-fday').value) || 1;
+  const catId = resolveCatFromCombo('f-fcat', 'expense');
+  const active = document.getElementById('f-factive').checked;
+  if (!name) { toast('Nom requis'); return; }
+  if (!catId) { toast('Catégorie requise'); return; }
+  if (id) { Object.assign(DB.fixedCosts.find(x => x.id === id), { name, amount, day, catId, active }); }
+  else { DB.fixedCosts.push({ id: DB.uid(), name, amount, day, catId, active }); }
+  closeModal(); renderAll(); toast('Frais fixe enregistré');
+}
+
+function deleteFixed(id) {
+  DB.fixedCosts = DB.fixedCosts.filter(x => x.id !== id);
+  closeModal(); renderAll(); toast('Frais fixe supprimé');
+}
+
+function saveProject(id) {
+  const name = document.getElementById('f-pname').value.trim();
+  const target = parseFloat(document.getElementById('f-ptarget').value) || 0;
+  const current = parseFloat(document.getElementById('f-pcurrent').value) || 0;
+  const accountId = document.getElementById('f-pacct').value;
+  const note = document.getElementById('f-pnote').value;
+  const color = document.getElementById('f-pcolor').value;
+  if (!name) { toast('Nom requis'); return; }
+  if (id) { Object.assign(DB.projects.find(x => x.id === id), { name, target, current, accountId, note, color }); }
+  else { DB.projects.push({ id: DB.uid(), name, target, current, accountId, note, color }); }
+  closeModal(); renderAll(); toast('Projet enregistré');
+}
+
+function deleteProject(id) {
+  DB.projects = DB.projects.filter(x => x.id !== id);
+  closeModal(); renderAll(); toast('Projet supprimé');
+}
+
+function addToProject(id) {
+  const p = DB.projects.find(x => x.id === id);
+  const amt = parseFloat(document.getElementById('f-vamt').value) || 0;
+  if (amt <= 0) { toast('Montant invalide'); return; }
+  p.current = parseFloat(Math.min(p.target, p.current + amt).toFixed(2));
+  const acc = DB.acc(p.accountId);
+  acc.balance = parseFloat((acc.balance - amt).toFixed(2));
+  closeModal(); renderAll(); toast('+' + fmt(amt) + ' versé dans "' + p.name + '"');
+}
+
+function saveCategory(id) {
+  const name = document.getElementById('f-cname').value.trim();
+  const type = document.getElementById('f-ctype').value;
+  const color = document.getElementById('f-ccolor').value;
+  if (!name) { toast('Nom requis'); return; }
+  if (id) { Object.assign(DB.categories.find(x => x.id === id), { name, type, color }); }
+  else { DB.categories.push({ id: DB.uid(), name, type, color }); }
+  closeModal(); renderAll(); toast('Catégorie enregistrée');
+}
+
+// ═══════════════════════════════════════════
+//  RENDER ALL
+// ═══════════════════════════════════════════
+function renderAll() {
+  renderAcctSwitcher();
+  renderDashboard();
+  renderTransactions();
+  renderFixedCosts();
+  renderProjects();
+  renderCategories();
+  updateTopbar();
+  saveData();
+  if (currentUser) {
+    const el = document.getElementById('user-email');
+    if (el) el.textContent = currentUser.email;
+  }
+}
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+// renderAll called after auth
+
+
+// ═══════════════════════════════════════════
+//  CONFIG — Remplace ces deux valeurs !
+// ═══════════════════════════════════════════
+const SUPABASE_URL = 'https://lknasxeflwumfgpzyowf.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxrbmFzeGVmbHd1bWZncHp5b3dmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5Nzc2NTcsImV4cCI6MjA5MzU1MzY1N30.qrhBSLgmteJhsRdJxllOBSk0Mfd68P31piMzf7dPp9k';
+
+// ═══════════════════════════════════════════
+//  PWA — Service Worker
+// ═══════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// ═══════════════════════════════════════════
+//  SUPABASE CLIENT
+// ═══════════════════════════════════════════
+let supabase = null;
+let currentUser = null;
+const CACHE_KEY = 'ft_offline_cache';
+
+function initSupabase() {
+  if (SUPABASE_URL === 'VOTRE_URL' || SUPABASE_ANON_KEY === 'VOTRE_CLE') {
+    document.getElementById('login-config-form').style.display = 'block';
+    document.getElementById('login-loading').style.display = 'none';
+    return false;
+  }
+  if (!window.supabase || !window.supabase.createClient) {
+    document.getElementById('login-loading').innerHTML = `
+      <div style="color:var(--red-t);background:var(--red-bg);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;line-height:1.7;text-align:left">
+        <strong>Bibliothèque Supabase non chargée</strong><br>
+        Vérifie ta connexion internet et recharge la page.
+      </div>
+      <button onclick="location.reload()" style="margin-top:10px;width:100%;padding:8px;border-radius:var(--r-sm);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:13px;cursor:pointer">Réessayer</button>`;
+    return false;
+  }
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  return true;
+}
+
+// ═══════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════
+async function signUp() {
+  const email = document.getElementById('signup-email').value.trim();
+  const pwd = document.getElementById('signup-pwd').value;
+  const err = document.getElementById('signup-error');
+  if (!email || !pwd) { err.textContent = 'Email et mot de passe requis'; return; }
+  if (pwd.length < 6) { err.textContent = 'Mot de passe trop court (6 min)'; return; }
+  err.textContent = '';
+  const { error } = await supabase.auth.signUp({ email, password: pwd });
+  if (error) { err.textContent = error.message; return; }
+  err.style.color = 'var(--green)';
+  err.textContent = 'Compte créé ! Vérifie ton email pour confirmer.';
+}
+
+async function signIn() {
+  const email = document.getElementById('signin-email').value.trim();
+  const pwd = document.getElementById('signin-pwd').value;
+  const err = document.getElementById('signin-error');
+  if (!email || !pwd) { err.textContent = 'Email et mot de passe requis'; return; }
+  err.textContent = '';
+  document.getElementById('login-signin-form').style.display = 'none';
+  document.getElementById('login-loading').style.display = 'block';
+  const { error } = await supabase.auth.signInWithPassword({ email, password: pwd });
+  if (error) {
+    document.getElementById('login-signin-form').style.display = 'block';
+    document.getElementById('login-loading').style.display = 'none';
+    err.textContent = error.message;
+  }
+}
+
+async function forgotPassword() {
+  const email = prompt('Entre ton adresse email :');
+  if (!email) return;
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) { toast('Erreur : ' + error.message); }
+  else { toast('Email de réinitialisation envoyé !'); }
+}
+
+async function signOut() {
+  await supabase.auth.signOut();
+  currentUser = null;
+  localStorage.removeItem(CACHE_KEY);
+  location.reload();
+}
+
+function showLoginTab() {
+  document.getElementById('login-signup-form').style.display = 'none';
+  document.getElementById('login-signin-form').style.display = 'block';
+  setTimeout(() => document.getElementById('signin-email').focus(), 100);
+}
+function showSignupTab() {
+  document.getElementById('login-signin-form').style.display = 'none';
+  document.getElementById('login-signup-form').style.display = 'block';
+  setTimeout(() => document.getElementById('signup-email').focus(), 100);
+}
+
+// ═══════════════════════════════════════════
+//  DATA — Load from Supabase
+// ═══════════════════════════════════════════
+async function loadFromSupabase() {
+  try {
+    const uid = currentUser.id;
+    const [accts, cats, txs, fcs, projs, prefs] = await Promise.all([
+      supabase.from('accounts').select('*').eq('user_id', uid),
+      supabase.from('categories').select('*').eq('user_id', uid),
+      supabase.from('transactions').select('*').eq('user_id', uid).order('date', { ascending: false }),
+      supabase.from('fixed_costs').select('*').eq('user_id', uid),
+      supabase.from('projects').select('*').eq('user_id', uid),
+      supabase.from('user_prefs').select('*').eq('user_id', uid).single(),
+    ]);
+
+    if (accts.data?.length) {
+      DB.accounts = accts.data.map(a => ({ id: a.id, name: a.name, balance: parseFloat(a.balance), color: a.color }));
+    }
+    if (cats.data?.length) {
+      DB.categories = cats.data.map(c => ({ id: c.id, name: c.name, color: c.color, type: c.type }));
+    }
+    if (txs.data?.length) {
+      DB.transactions = txs.data.map(t => ({
+        id: t.id, date: t.date, label: t.label, amount: parseFloat(t.amount),
+        catId: t.cat_id, accountId: t.account_id, note: t.note || '', status: t.status,
+        remb: t.remb_label ? { label: t.remb_label, amount: parseFloat(t.remb_amount || 0), received: t.remb_received } : null
+      }));
+    }
+    if (fcs.data?.length) {
+      DB.fixedCosts = fcs.data.map(f => ({ id: f.id, name: f.name, amount: parseFloat(f.amount), day: f.day_of_month, catId: f.cat_id, active: f.active }));
+    }
+    if (projs.data?.length) {
+      DB.projects = projs.data.map(p => ({ id: p.id, name: p.name, target: parseFloat(p.target), current: parseFloat(p.current_amount), color: p.color, accountId: p.account_id, note: p.note || '' }));
+    }
+    if (prefs.data) {
+      if (prefs.data.active_account) DB.activeAccount = prefs.data.active_account;
+      if (prefs.data.uid_counter) DB._uid = prefs.data.uid_counter;
+    }
+
+    // Cache offline
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      accounts: DB.accounts, categories: DB.categories, transactions: DB.transactions,
+      fixedCosts: DB.fixedCosts, projects: DB.projects, activeAccount: DB.activeAccount, _uid: DB._uid
+    }));
+  } catch(e) {
+    console.warn('Supabase load error, using cache:', e);
+    loadFromCache();
+  }
+}
+
+function loadFromCache() {
+  const raw = localStorage.getItem(CACHE_KEY);
+  if (!raw) return;
+  try {
+    const d = JSON.parse(raw);
+    if (d.accounts?.length) DB.accounts = d.accounts;
+    if (d.categories?.length) DB.categories = d.categories;
+    if (d.transactions?.length) DB.transactions = d.transactions;
+    if (d.fixedCosts?.length) DB.fixedCosts = d.fixedCosts;
+    if (d.projects?.length) DB.projects = d.projects;
+    if (d.activeAccount) DB.activeAccount = d.activeAccount;
+    if (d._uid) DB._uid = d._uid;
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════
+//  DATA — Save to Supabase (upsert)
+// ═══════════════════════════════════════════
+async function saveData() {
+  // Always update offline cache
+  localStorage.setItem(CACHE_KEY, JSON.stringify({
+    accounts: DB.accounts, categories: DB.categories, transactions: DB.transactions,
+    fixedCosts: DB.fixedCosts, projects: DB.projects, activeAccount: DB.activeAccount, _uid: DB._uid
+  }));
+  if (!supabase || !currentUser) return;
+  const uid = currentUser.id;
+  try {
+    await Promise.all([
+      supabase.from('accounts').upsert(DB.accounts.map(a => ({ id: a.id, user_id: uid, name: a.name, balance: a.balance, color: a.color }))),
+      supabase.from('categories').upsert(DB.categories.map(c => ({ id: c.id, user_id: uid, name: c.name, color: c.color, type: c.type }))),
+      supabase.from('transactions').upsert(DB.transactions.map(t => ({
+        id: t.id, user_id: uid, account_id: t.accountId, cat_id: t.catId,
+        label: t.label, amount: t.amount, date: t.date, note: t.note, status: t.status,
+        remb_label: t.remb?.label || null, remb_amount: t.remb?.amount || null, remb_received: t.remb?.received || false
+      }))),
+      supabase.from('fixed_costs').upsert(DB.fixedCosts.map(f => ({ id: f.id, user_id: uid, name: f.name, amount: f.amount, day_of_month: f.day, cat_id: f.catId, active: f.active }))),
+      supabase.from('projects').upsert(DB.projects.map(p => ({ id: p.id, user_id: uid, name: p.name, target: p.target, current_amount: p.current, color: p.color, account_id: p.accountId, note: p.note }))),
+      supabase.from('user_prefs').upsert({ user_id: uid, active_account: DB.activeAccount, uid_counter: DB._uid, updated_at: new Date().toISOString() }),
+    ]);
+  } catch(e) {
+    console.warn('Supabase save error (data cached locally):', e);
+  }
+}
+
+// Delete helpers — must also remove from Supabase
+async function deleteFromDB(table, id) {
+  if (supabase && currentUser) {
+    await supabase.from(table).delete().eq('id', id);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  BACKUP — Export / Import JSON
+// ═══════════════════════════════════════════
+function exportBackup() {
+  const snapshot = {
+    _version: 1, _exported: new Date().toISOString(), _app: 'FinTrack',
+    accounts: DB.accounts, categories: DB.categories, fixedCosts: DB.fixedCosts,
+    transactions: DB.transactions, projects: DB.projects,
+    activeAccount: DB.activeAccount, _uid: DB._uid,
+  };
+  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `fintrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Sauvegarde téléchargée ✓');
+  closeModal();
+}
+
+function importBackup(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (d._app !== 'FinTrack') { toast('Fichier invalide'); return; }
+      if (!confirm('Restaurer cette sauvegarde ? Les données actuelles seront remplacées.')) { input.value = ''; return; }
+      if (d.accounts) DB.accounts = d.accounts;
+      if (d.categories) DB.categories = d.categories;
+      if (d.fixedCosts) DB.fixedCosts = d.fixedCosts;
+      if (d.transactions) DB.transactions = d.transactions;
+      if (d.projects) DB.projects = d.projects;
+      if (d.activeAccount) DB.activeAccount = d.activeAccount;
+      if (d._uid) DB._uid = d._uid;
+      await saveData();
+      renderAll();
+      input.value = '';
+      toast('Données restaurées ✓');
+    } catch(err) { toast('Erreur de lecture'); }
+  };
+  reader.readAsText(file);
+}
+
+async function changePassword() {
+  const newPwd = document.getElementById('cp-new').value;
+  const err = document.getElementById('cp-error');
+  if (!newPwd || newPwd.length < 6) { err.textContent = 'Mot de passe trop court (6 min)'; return; }
+  const { error } = await supabase.auth.updateUser({ password: newPwd });
+  if (error) { err.textContent = error.message; return; }
+  err.style.color = 'var(--green)';
+  err.textContent = 'Mot de passe changé ✓';
+  setTimeout(() => closeModal(), 1200);
+}
+
+async function confirmReset() {
+  if (confirm('⚠️ Effacer TOUTES les données de ce compte ?\n\nCette action est irréversible.')) {
+    if (!supabase || !currentUser) return;
+    const uid = currentUser.id;
+    await Promise.all([
+      supabase.from('transactions').delete().eq('user_id', uid),
+      supabase.from('fixed_costs').delete().eq('user_id', uid),
+      supabase.from('projects').delete().eq('user_id', uid),
+      supabase.from('accounts').delete().eq('user_id', uid),
+      supabase.from('categories').delete().eq('user_id', uid),
+    ]);
+    localStorage.removeItem(CACHE_KEY);
+    closeModal();
+    toast('Données effacées');
+    setTimeout(() => location.reload(), 800);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  INIT — Auth listener
+// ═══════════════════════════════════════════
+// ═══════════════════════════════════════════
+//  INIT — Auth listener
+// ═══════════════════════════════════════════
+async function init() {
+  if (!initSupabase()) return;
+
+  // Safety timeout — si Supabase ne répond pas en 5s, on affiche le login
+  const loginTimeout = setTimeout(() => {
+    const loading = document.getElementById('login-loading');
+    if (loading && loading.style.display !== 'none') {
+      loading.innerHTML = `
+        <div style="color:var(--red-t);background:var(--red-bg);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;line-height:1.7;text-align:left">
+          <strong>Impossible de contacter Supabase</strong><br>
+          Vérifie que :<br>
+          • L'URL et la clé dans index.html sont correctes<br>
+          • Ton projet Supabase est actif (supabase.com)<br>
+          • Ta connexion internet fonctionne
+        </div>
+        <button onclick="location.reload()" style="margin-top:10px;width:100%;padding:8px;border-radius:var(--r-sm);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:13px;cursor:pointer">
+          Réessayer
+        </button>`;
+    }
+  }, 5000);
+
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    clearTimeout(loginTimeout);
+    if (session?.user) {
+      currentUser = session.user;
+      document.getElementById('login-screen').style.display = 'none';
+      await loadFromSupabase();
+      renderAll();
+    } else {
+      currentUser = null;
+      document.getElementById('login-screen').style.display = 'flex';
+      document.getElementById('login-loading').style.display = 'none';
+      showLoginTab();
+    }
+  });
+
+  // Check existing session
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    clearTimeout(loginTimeout);
+    if (error) {
+      document.getElementById('login-loading').innerHTML = `
+        <div style="color:var(--red-t);background:var(--red-bg);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;line-height:1.7;text-align:left">
+          <strong>Erreur Supabase :</strong> ${error.message}
+        </div>
+        <button onclick="location.reload()" style="margin-top:10px;width:100%;padding:8px;border-radius:var(--r-sm);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:13px;cursor:pointer">
+          Réessayer
+        </button>`;
+      return;
+    }
+    if (!session) {
+      document.getElementById('login-loading').style.display = 'none';
+      showLoginTab();
+    }
+  } catch(e) {
+    clearTimeout(loginTimeout);
+    document.getElementById('login-loading').innerHTML = `
+      <div style="color:var(--red-t);background:var(--red-bg);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;line-height:1.7;text-align:left">
+        <strong>Erreur de connexion</strong><br>
+        Vérifie tes clés Supabase dans index.html.<br>
+        <small style="color:var(--text3)">${e.message}</small>
+      </div>
+      <button onclick="location.reload()" style="margin-top:10px;width:100%;padding:8px;border-radius:var(--r-sm);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:13px;cursor:pointer">
+        Réessayer
+      </button>`;
+  }
+}
+
+// Attendre activement que window.supabase soit disponible (max 10s)
+(function waitForSupabase() {
+  let attempts = 0;
+  const check = setInterval(() => {
+    attempts++;
+    if (window.supabase && window.supabase.createClient) {
+      clearInterval(check);
+      init();
+    } else if (attempts > 100) { // 10s timeout
+      clearInterval(check);
+      document.getElementById('login-loading').innerHTML = `
+        <div style="color:var(--red-t);background:var(--red-bg);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;line-height:1.7;text-align:left">
+          <strong>Bibliothèque Supabase non chargée</strong><br>
+          Problème de connexion au CDN unpkg.com.<br>
+          Vérifie ta connexion internet et réessaie.
+        </div>
+        <button onclick="location.reload()" style="margin-top:10px;width:100%;padding:8px;border-radius:var(--r-sm);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--sans);font-size:13px;cursor:pointer">Réessayer</button>`;
+    }
+  }, 100);
+})();
+
+// renderAll called after auth
+
+</script>
+</body>
+</html>
